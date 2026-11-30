@@ -7,7 +7,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "serverless": "^4.46.0",
+    "serverless": "^4.47.0",
     "serverless-domain-manager": "^11.0.2",
     "serverless-offline": "^14.8.5",
     "serverless-offline-ssm": "^6.2.0",
