@@ -105,3 +105,8 @@ python -m site
 The plugin pins `proxy-agent@^6.5.0`, which pulls `get-uri@6` and a vulnerable `basic-ftp@5.x` (Dependabot alert, fixed in `basic-ftp` 6.2.4).
 Only `proxy-agent@8` gets `get-uri@8` and `basic-ftp@6`. The plugin only calls `new ProxyAgent()`, so it is expected to work, but it has not been tested with this major.
 Remove the override once `serverless-domain-manager` depends on a `proxy-agent` that resolves `basic-ftp >= 6.2.4`.
+
+`package.json` also overrides `glob` to `^14.0.8` (Dependabot alert, `glob <= 14.0.5`).
+`serverless-python-requirements` pulls `glob@7` through `glob-all@3` and `rimraf@3`, and no newer version of the plugin exists.
+The calls the plugin makes (`glob-all` with `mark`, `dot`, `nodir` and negated patterns, `rimraf.sync`) were checked against `glob@14` in a sandbox, a real `sls package` was not run.
+Remove the override once `glob-all` and `rimraf` depend on a patched `glob`.

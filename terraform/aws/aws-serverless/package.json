@@ -21,6 +21,7 @@
   "overrides": {
     "serverless-domain-manager": {
       "proxy-agent": "^8.0.3"
-    }
+    },
+    "glob": "^14.0.8"
   }
 }
