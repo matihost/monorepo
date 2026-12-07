@@ -2,7 +2,7 @@ module github.com/matihost/monorepo/terraform/gcp/minecraft-server/scheduler
 
 go 1.27.0
 
-require cloud.google.com/go/compute v1.75.0
+require cloud.google.com/go/compute v1.76.0
 
 require (
 	cloud.google.com/go/auth v0.24.5 // indirect
@@ -14,7 +14,7 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.25 // indirect
-	github.com/googleapis/gax-go/v2 v2.27.0 // indirect
+	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
