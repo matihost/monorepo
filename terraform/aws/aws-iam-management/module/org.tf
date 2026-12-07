@@ -1,14 +1,18 @@
 resource "aws_organizations_organization" "org" {
-  enabled_policy_types = ["SERVICE_CONTROL_POLICY", "TAG_POLICY", "RESOURCE_CONTROL_POLICY"]
+  enabled_policy_types = ["SERVICE_CONTROL_POLICY", "TAG_POLICY", "RESOURCE_CONTROL_POLICY", "DECLARATIVE_POLICY_EC2"]
   # Configure trusted services
   #
   # In order to Cloud Identity be able to work sso.amazonaws.com has to be explicitly mentioned
   # To enable Centralized root access management iam.amazonaws.com has to be explicitly mentioned
-  aws_service_access_principals = [
-    "sso.amazonaws.com",
-    "iam.amazonaws.com",
-    "account.amazonaws.com"
-  ]
+  aws_service_access_principals = concat(
+    [
+      "sso.amazonaws.com",
+      "iam.amazonaws.com",
+      "account.amazonaws.com"
+    ],
+    # Organization CloudTrail (cloudtrail.tf)
+    var.security_account_id != "" ? ["cloudtrail.amazonaws.com"] : []
+  )
   feature_set = "ALL"
 }
 
@@ -59,7 +63,7 @@ data "aws_iam_policy_document" "free-tier-ec2-only" {
     condition {
       test     = "StringNotEquals"
       variable = "ec2:InstanceType"
-      values   = ["t2.micro", "t3.micro", "t4g.small"]
+      values   = ["t2.micro", "t3.micro", "t4g.nano", "t4g.small"]
     }
   }
 }

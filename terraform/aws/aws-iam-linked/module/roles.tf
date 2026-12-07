@@ -252,7 +252,7 @@ resource "aws_iam_role_policy_attachment" "default_host_management" {
 # it can be private only but
 # DefaultHostManagement is configured in the region (defined in aws-network-setup module)
 # (so that instance profile attached to EC2 instance automatically has necessary permission to use SSM
-# or explicitely add instance profile to EC2 containing minimally AmazonSSMManagedInstanceCore policy (like tihs SSM-EC2 role)
+# or explicitely add instance profile to EC2 containing minimally AmazonSSMManagedInstanceCore policy (like this EC2-Baseline role)
 #
 # WARNING:
 # Depending on SSM settings:
@@ -260,8 +260,8 @@ resource "aws_iam_role_policy_attachment" "default_host_management" {
 # whether SSM populates logs to CloudWatch or encrypted S3
 # then more IAM privileges needed to be applied on either DefaultHostManagement role or instance profile attached to EC2:
 # https://repost.aws/knowledge-center/ssm-session-manager-failures
-resource "aws_iam_role" "ssm-ec2" {
-  name               = "SSM-EC2"
+resource "aws_iam_role" "ec2-baseline" {
+  name               = "EC2-Baseline"
   assume_role_policy = <<EOF
 {
   "Version": "2012-10-17",
@@ -274,15 +274,52 @@ resource "aws_iam_role" "ssm-ec2" {
 EOF
 }
 
-resource "aws_iam_instance_profile" "ssm-ec2" {
-  name = "SSM-EC2"
-  role = aws_iam_role.ssm-ec2.name
+resource "aws_iam_instance_profile" "ec2-baseline" {
+  name = "EC2-Baseline"
+  role = aws_iam_role.ec2-baseline.name
 }
 
 
-resource "aws_iam_role_policy_attachment" "ssm-ec2" {
-  role       = aws_iam_role.ssm-ec2.name
+resource "aws_iam_role_policy_attachment" "ec2-baseline" {
+  role       = aws_iam_role.ec2-baseline.name
   policy_arn = "arn:${var.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Read any object from any S3 bucket in the account,
+# i.e. software.zip from <accountid>-<env>-<region>-software bucket downloaded by instances init scripts
+resource "aws_iam_role_policy_attachment" "ec2-baseline-s3-read" {
+  role       = aws_iam_role.ec2-baseline.name
+  policy_arn = "arn:${var.partition}:iam::aws:policy/AmazonS3ReadOnlyAccess"
+}
+
+# CloudWatch Agent: ship metrics and logs (including creating Log Groups/Streams)
+resource "aws_iam_role_policy_attachment" "ec2-baseline-cloudwatch" {
+  role       = aws_iam_role.ec2-baseline.name
+  policy_arn = "arn:${var.partition}:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
+# Read any SSM parameter in the account - i.e. bastion init script obtains its SSH key this way.
+# SecureString encrypted with AWS managed key alias/aws/ssm needs no explicit kms:Decrypt
+# (customer managed KMS key would require kms:Decrypt on that key as well).
+data "aws_iam_policy_document" "ec2-baseline" {
+  statement {
+    sid       = "ReadSsmParameters"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+    resources = ["arn:${var.partition}:ssm:*:${local.account_id}:parameter/*"]
+  }
+}
+
+# Custom part of the EC2 baseline, kept as managed policy so that roles of other EC2 instances
+# (which need own role, i.e. aws-instana) can attach it as well
+resource "aws_iam_policy" "ec2-baseline" {
+  name        = "EC2-Baseline"
+  description = "EC2 baseline: read any SSM parameter in the account. Complements AWS managed SSM, S3 read-only and CloudWatch agent policies"
+  policy      = data.aws_iam_policy_document.ec2-baseline.json
+}
+
+resource "aws_iam_role_policy_attachment" "ec2-baseline-custom" {
+  role       = aws_iam_role.ec2-baseline.name
+  policy_arn = aws_iam_policy.ec2-baseline.arn
 }
 
 

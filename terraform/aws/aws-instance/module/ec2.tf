@@ -125,6 +125,9 @@ resource "aws_instance" "vm" {
     ssh_key = base64encode(var.ssh_key),
     ssh_pub = base64encode(var.ssh_pub_key),
     vars    = var.user_data_vars,
+    # same bucket naming convention as in aws-network-setup
+    software_bucket = "${local.account_id}-${var.env}-${var.region}-software",
+    region          = var.region,
     }
   )
   get_password_data = data.aws_ami.image.platform == "windows"

@@ -23,9 +23,9 @@ variable "ssh_key" {
 }
 
 variable "external_access_range" {
-  default     = "0.0.0.0/0"
+  default     = ""
   type        = string
-  description = "The public IP which is allowed to access instance"
+  description = "CIDR (for example 1.2.3.4/32) allowed to access NAT instance via SSH and HTTP(S) security group. Empty (default) means no access from outside."
 }
 
 variable "create_sample_instance" {
@@ -36,18 +36,9 @@ variable "create_sample_instance" {
 
 variable "create_ssm_private_access_vpc_endpoints" {
   type        = bool
-  default     = true
-  description = "Whether to create VPC endpoints reguired to be able to connect to EC2 instances w/o public IP via System Manager"
-}
-
-
-variable "create_s3_endpoint" {
-  type        = bool
   default     = false
-  description = "Whether to create S3 endpoint"
+  description = "Whether to create VPC interface endpoints (ssm, ssmmessages, ec2messages) required to connect to EC2 instances w/o public IP via Systems Manager when there is no NAT. NAT instance already gives SSM access, so it is off by default. Costs about 0.01$ per endpoint per hour (3 endpoints in one AZ)."
 }
-
-
 
 variable "ec2_instance_type" {
   type        = string
@@ -55,9 +46,15 @@ variable "ec2_instance_type" {
   default     = "t3.micro"
 }
 
+variable "nat_instance_type" {
+  type        = string
+  description = "Instance type for NAT instance, has to match ec2_architecture"
+  default     = "t4g.small"
+}
+
 variable "ec2_architecture" {
   type        = string
-  description = "Instance type for EC2 deployments"
+  description = "CPU architecture of EC2 deployments: arm64 or x86_64"
   default     = "x86_64"
 }
 
@@ -112,4 +109,34 @@ variable "vpc_peering_acceptance_regions" {
   type        = list(string)
   description = "AWS regions for each VPC peering connection request will be accepted"
   default     = []
+}
+
+variable "software_zip" {
+  type        = string
+  default     = ""
+  description = "Path to software.zip uploaded to the software S3 bucket. Bastion downloads it on boot when it is present. Empty means no software.zip."
+}
+
+variable "bastion_log_retention_days" {
+  type        = number
+  default     = 7
+  description = "Retention of bastion CloudWatch Log Group"
+}
+
+variable "bastion_proxy_local_port" {
+  type        = number
+  default     = 8888
+  description = "Local port on which bastion's tinyproxy (port 8888 on bastion) is exposed via SSM port forwarding"
+}
+
+variable "ubuntu_release" {
+  type        = string
+  default     = "26.04"
+  description = "Ubuntu release used to look up AMI in Canonical's public SSM parameters"
+}
+
+variable "ami_id" {
+  type        = string
+  default     = ""
+  description = "Use this AMI instead of the Ubuntu AMI from Canonical's SSM parameter, for example in a partition where Canonical does not publish them"
 }

@@ -1,7 +1,7 @@
 locals {
-  pub_ssh = file("~/.ssh/id_rsa.aws.vm.pub")
-  ssh_key = file("~/.ssh/id_rsa.aws.vm")
-  # current_ip = "${run_cmd("--terragrunt-quiet", "dig", "+short", "myip.opendns.com", "@resolver1.opendns.com")}"
+  pub_ssh    = file("~/.ssh/id_rsa.aws.vm.pub")
+  ssh_key    = file("~/.ssh/id_rsa.aws.vm")
+  current_ip = "${run_cmd("--terragrunt-quiet", "dig", "+short", "myip.opendns.com", "@resolver1.opendns.com")}"
 }
 
 include "root" {
@@ -15,17 +15,16 @@ terraform {
 
 
 inputs = {
-  env         = "dev"
-  region      = "us-east-1"
-  zone        = "us-east-1a"
-  ssh_pub_key = local.pub_ssh
-  ssh_key     = local.ssh_key
-  # external_access_range                   = "${local.current_ip}/32"
-  create_sample_instance                  = false
-  create_ssm_private_access_vpc_endpoints = false # WARNING: switch to true to be able to SSM to private EC2 instances
-  create_s3_endpoint                      = false
-  ec2_instance_type                       = "t4g.small" # or t3.micro
-  ec2_architecture                        = "arm64"     # or x86_64
+  env                    = "dev"
+  region                 = "us-east-1"
+  zone                   = "us-east-1a"
+  ssh_pub_key            = local.pub_ssh
+  ssh_key                = local.ssh_key
+  external_access_range  = "${local.current_ip}/32"
+  create_sample_instance = false
+  # software_zip      = "${get_terragrunt_dir()}/software.zip"
+  ec2_instance_type = "t4g.small" # or t3.micro
+  ec2_architecture  = "arm64"     # or x86_64
   aws_tags = {
     Env    = "dev"
     Region = "us-east-1"

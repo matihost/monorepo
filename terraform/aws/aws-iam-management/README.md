@@ -33,8 +33,24 @@ Users management is not part of this setup.
 ** AWS Organization along with _shared_, _dev_ and _prod_ Organization Units. Current account is management account and it belongs directly to root of the organization. You need to create Account yourself and attach them to Organization Units yourself.
 After that you can switch to _OrganizationAccountAccessRole_ from any user/role in Management Account.
 
-** Service Control Policy applied on organization root level to ensure only Free Tier EC2 instance type are used.
+** Service Control Policy applied on organization root level to ensure only cheap EC2 instance types are used (t2.micro, t3.micro, t4g.nano, t4g.small).
 (Current Account is management account - and SCPs are not preventing anything on managed account.)
+
+** Guardrails for member accounts (all free, see `module/guardrails.tf`). SCPs, RCPs and declarative policies do not affect the management account:
+
+*** SCP _org-guardrails_: deny root user (`deny_member_root_user`), deny `organizations:LeaveOrganization`, deny `iam:CreateUser`, protect CloudTrail (stop/delete/update trail) and EBS encryption by default (`ec2:DisableEbsEncryptionByDefault`).
+The root user deny may also block centralized root access sessions (`sts:AssumeRoot`) - this is not verified. Set `deny_member_root_user = false` if privileged root sessions are rejected.
+
+*** SCP _allowed-regions_: deny all regions except `allowed_regions` variable (default `us-east-1`, `eu-central-1`), global services excluded. Set `allowed_regions = []` to not create it.
+
+*** RCP _EnforceTLS_: deny non HTTPS access to S3, SQS, KMS, Secrets Manager and STS.
+
+*** Declarative policy _ec2-declarative_ (`DECLARATIVE_POLICY_EC2`): blocks all public sharing of EBS snapshots.
+Optionally `vpc_block_public_access = "block_ingress"` (or `block_bidirectional`) enables VPC Block Public Access. With `block_bidirectional` instances in public subnets (i.e. NAT instance) lose internet access unless the VPC is excluded - exclusion has to be created in the account owning the VPC, exclusions are allowed by this policy.
+
+** Optional Organization CloudTrail (`module/cloudtrail.tf`), created only when `security_account_id` variable is set to an account ID of a member account (create it first, for example in `shared` OU).
+Terraform assumes `security_account_role_name` (default `OrganizationAccountAccessRole`) in that account, creates there encrypted, private S3 bucket `<security-account-id>-organization-cloudtrail` with lifecycle rule deleting logs after `cloudtrail_retention_days` (default 365) and multi-region organization trail with log file validation.
+First copy of management events is free; S3 storage is paid. Example: `security_account_id = "123456789012"` in `inputs` of `stage/current/terragrunt.hcl`.
 
 ## Prerequisites
 

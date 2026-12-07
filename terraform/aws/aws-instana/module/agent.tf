@@ -96,6 +96,9 @@ resource "aws_instance" "instana" {
     ssh_key = base64encode(var.ssh_key),
     ssh_pub = base64encode(var.ssh_pub_key),
     vars    = [var.instana_agent_token, var.instana_agent_backend],
+    # same bucket naming convention as in aws-network-setup
+    software_bucket = "${local.account_id}-${var.env}-${var.region}-software",
+    region          = var.region,
     }
   )
   tags = {

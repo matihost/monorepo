@@ -8,7 +8,7 @@
 # it can be private only but
 # DefaultHostManagement is configured in the region (defined in aws-network-setup module)
 # (so that instance profile attached to EC2 instance automatically has necessary permission to use SSM
-# or explicitely add instance profile to EC2 containing minimally AmazonSSMManagedInstanceCore policy (like tihs SSM-EC2 role)
+# or explicitely add instance profile to EC2 containing minimally AmazonSSMManagedInstanceCore policy (like tihs EC2-Baseline role)
 #
 # WARNING:
 # Depending on SSM settings:
@@ -50,111 +50,26 @@ resource "aws_security_group" "ssm" {
 
 
 locals {
-  subnet_ids = [for subnet in aws_subnet.private : subnet.id]
+  # One AZ only, to keep the cost low: each interface endpoint is billed per AZ per hour
+  ssm_endpoint_subnet_ids = [aws_subnet.private[var.zone].id]
+
+  # The minimal set of interface endpoints for Session Manager (shell, SSH, port forwarding) to instances without NAT:
+  # https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html
+  # kms and logs endpoints are not included: they are needed only when Session Manager sessions are encrypted with KMS key or logged to CloudWatch
+  ssm_endpoint_services = var.create_ssm_private_access_vpc_endpoints ? toset(["ssm", "ssmmessages", "ec2messages"]) : toset([])
 }
 
-# VPC endpoint for the Systems Manager service
-# - https://aws.amazon.com/premiumsupport/knowledge-center/ec2-systems-manager-vpc-endpoints/
-resource "aws_vpc_endpoint" "ssm_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
+resource "aws_vpc_endpoint" "ssm" {
+  for_each = local.ssm_endpoint_services
 
   vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.ssm"
+  service_name        = "com.amazonaws.${var.region}.${each.key}"
   vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
+  subnet_ids          = local.ssm_endpoint_subnet_ids
   security_group_ids  = [aws_security_group.ssm.id]
   private_dns_enabled = true
 
   tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-ssm"
-  }
-}
-
-# VPC endpoint for SSM Agent to make calls to the Systems Manager service
-resource "aws_vpc_endpoint" "ec2_messages_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
-
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.ec2messages"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
-  security_group_ids  = [aws_security_group.ssm.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-ec2messages"
-  }
-}
-
-# VPC endpoint for connecting to EC2 instances through a secure data channel using Session Manager
-resource "aws_vpc_endpoint" "ssm_messages_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
-
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.ssmmessages"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
-  security_group_ids  = [aws_security_group.ssm.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-ssmmessages"
-  }
-}
-
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Optional VPC endpoints for AWS Systems Manager
-#
-# References:
-# - https://aws.amazon.com/premiumsupport/knowledge-center/ec2-systems-manager-vpc-endpoints/
-# - https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html#sysman-setting-up-vpc-create
-# ---------------------------------------------------------------------------------------------------------------------
-
-# VPC endpoint for Systems Manager to create VSS-enabled snapshots
-resource "aws_vpc_endpoint" "ec2_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
-
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.ec2"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
-  security_group_ids  = [aws_security_group.ssm.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-ec2"
-  }
-}
-
-# VPC endpoint for AWS Key Management Service (AWS KMS) encryption for Session Manager or Parameter Store parameters
-resource "aws_vpc_endpoint" "kms_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
-
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.kms"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
-  security_group_ids  = [aws_security_group.ssm.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-kms"
-  }
-}
-
-# VPC endpoint for Amazon CloudWatch Logs (CloudWatch Logs) for Session Manager, Run Command, or SSM Agent logs
-resource "aws_vpc_endpoint" "logs_endpoint" {
-  count = var.create_ssm_private_access_vpc_endpoints ? 1 : 0
-
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.region}.logs"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = local.subnet_ids
-  security_group_ids  = [aws_security_group.ssm.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-logs"
+    Name = "${try(aws_vpc.main.tags.Name, aws_vpc.main.id)}-${each.key}"
   }
 }

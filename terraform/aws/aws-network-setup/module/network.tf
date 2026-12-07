@@ -49,6 +49,15 @@ resource "aws_subnet" "public" {
 }
 
 
+# Default security group of the VPC: no ingress and no egress rules, so nothing can use it by accident
+resource "aws_default_security_group" "main" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${local.prefix}-default-locked-down"
+  }
+}
+
 resource "aws_security_group" "nat" {
   name        = "${local.prefix}-nat"
   description = "Defined traffic allowed on NAT instance"
@@ -59,12 +68,16 @@ resource "aws_security_group" "nat" {
     Name = "${local.prefix}-nat"
   }
 
-  ingress {
-    description = "SSH from single external access IP range only"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.external_access_range]
+  dynamic "ingress" {
+    for_each = var.external_access_range != "" ? [var.external_access_range] : []
+
+    content {
+      description = "SSH from single external access IP range only"
+      from_port   = 22
+      to_port     = 22
+      protocol    = "tcp"
+      cidr_blocks = [ingress.value]
+    }
   }
   ingress {
     description = "SSH from VPC"
@@ -128,16 +141,20 @@ resource "aws_security_group" "nat" {
 
 # setup NAT instance as NAT Gateway is not free-tier eliglible
 resource "aws_instance" "nat" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = var.ec2_instance_type
+  ami                    = local.ami_id
+  instance_type          = var.nat_instance_type
   subnet_id              = aws_subnet.public[var.zone].id
   key_name               = aws_key_pair.vm_key.key_name
   vpc_security_group_ids = [aws_security_group.nat.id]
   # NAT instance has to have source / dest adress check disabled
   source_dest_check = false
 
+  iam_instance_profile = data.aws_iam_instance_profile.ec2-baseline.name
+
   user_data = templatefile("${path.module}/nat.init.tpl.sh", {
-    private_cidr = aws_vpc.main.cidr_block,
+    private_cidr    = aws_vpc.main.cidr_block,
+    software_bucket = aws_s3_bucket.software.id,
+    region          = var.region,
     }
   )
 
@@ -145,7 +162,10 @@ resource "aws_instance" "nat" {
     Name = "${local.prefix}-nat"
   }
 
-  depends_on = [aws_default_route_table.main]
+  # route to the internet has to be in place before the init script runs
+  depends_on = [
+    aws_default_route_table.main,
+  ]
 }
 
 
@@ -194,20 +214,16 @@ resource "aws_security_group" "http_from_external_range" {
     Name = "${local.prefix}-http-from-external-access-range"
   }
 
-  ingress {
-    description = "HTTP from laptop only"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = [var.external_access_range]
-  }
+  dynamic "ingress" {
+    for_each = var.external_access_range != "" ? { 80 = "HTTP", 443 = "HTTPS" } : {}
 
-  ingress {
-    description = "HTTPS from laptop only"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = [var.external_access_range]
+    content {
+      description = "${ingress.value} from external access range only"
+      from_port   = tonumber(ingress.key)
+      to_port     = tonumber(ingress.key)
+      protocol    = "tcp"
+      cidr_blocks = [var.external_access_range]
+    }
   }
 
   # Terraform removed default egress ALLOW_ALL rule

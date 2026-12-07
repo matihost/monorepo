@@ -124,6 +124,15 @@ data "template_cloudinit_config" "config" {
     })
   }
 
+  # optional: download software.zip from the software bucket (same naming convention as in aws-network-setup), unpack it and run software-install.sh
+  part {
+    content_type = "text/x-shellscript"
+    content = templatefile("${path.module}/jenkins-master.software.sh.tpl", {
+      software_bucket = "${local.account_id}-${var.env}-${var.region}-software",
+      region          = var.region,
+    })
+  }
+
   part {
     content_type = "text/x-shellscript"
     content = templatefile("${path.module}/jenkins-master.startup.sh.tpl", {

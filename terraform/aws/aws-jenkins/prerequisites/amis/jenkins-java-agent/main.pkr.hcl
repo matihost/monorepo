@@ -58,7 +58,7 @@ source "amazon-ebs" "main" {
   ssh_username         = "ubuntu"
   ssh_interface        = "session_manager"
   communicator         = "ssh"
-  iam_instance_profile = "SSM-EC2"
+  iam_instance_profile = "EC2-Baseline"
   user_data_file       = "jenkins-java-agent.cloud-init.yaml"
 }
 

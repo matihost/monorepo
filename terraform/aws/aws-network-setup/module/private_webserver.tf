@@ -2,16 +2,11 @@ locals {
   webserver_zones = var.create_sample_instance ? var.zones : {}
 }
 
-# Role is created in aws-iam-linked module
-data "aws_iam_instance_profile" "ssm-ec2" {
-  name = "SSM-EC2"
-}
-
 
 resource "aws_instance" "webserver" {
   for_each = local.webserver_zones
 
-  ami           = data.aws_ami.ubuntu.id
+  ami           = local.ami_id
   instance_type = var.ec2_instance_type
   subnet_id     = aws_subnet.private[each.key].id
   # Terraform ignores associate_public_ip_address = false when subnet_id is not provided
@@ -19,8 +14,11 @@ resource "aws_instance" "webserver" {
   associate_public_ip_address = false
   key_name                    = aws_key_pair.vm_key.key_name
   vpc_security_group_ids      = [aws_security_group.internal_access.id]
-  iam_instance_profile        = data.aws_iam_instance_profile.ssm-ec2.name
-  user_data                   = file("${path.module}/private_webserver.cloud-init.yaml")
+  iam_instance_profile        = data.aws_iam_instance_profile.ec2-baseline.name
+  user_data = templatefile("${path.module}/private_webserver.cloud-init.yaml", {
+    software_bucket = aws_s3_bucket.software.id,
+    region          = var.region,
+  })
   tags = {
     Name = "${local.prefix}-${each.key}-webserver"
   }

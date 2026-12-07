@@ -16,6 +16,8 @@ Setup minimal IAM resources:
 
 ** _s3all_ and _s3readers_ - to access S3 from EC2
 
+** _EC2-Baseline_ - shared instance profile for EC2 instances (bastion, NAT instance, ALB webservers, AMI builds): SSM Session Manager, read of any object from any S3 bucket in the account (e.g. `software.zip` from `<account>-<env>-<region>-software` bucket downloaded by init scripts), CloudWatch agent (metrics and Log Groups), read of any SSM parameter in the account. Used by bastion, NAT, all `aws-instance` stages (Linux and Windows), ALB and the sample webservers. The same permissions are available to roles of instances which need their own role (`aws-instana`) as AWS managed policies plus customer managed policy `EC2-Baseline`.
+
 **  _jenkins-master_ - should be applied to EC2 with Jenkins Master - so that Jenkins can spawn Jenkins Agent EC2.
 
 ** _Lambda-Basic_ - role to be applied to Lambda, allowing accessing VPC resources

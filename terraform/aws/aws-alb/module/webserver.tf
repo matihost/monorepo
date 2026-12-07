@@ -91,7 +91,10 @@ resource "aws_launch_template" "webserver" {
     }
   }
 
-  user_data = filebase64("${path.module}/webserver.cloud-init.yaml")
+  user_data = base64encode(templatefile("${path.module}/webserver.cloud-init.yaml", {
+    software_bucket = "${local.account_id}-${var.env}-${var.region}-software",
+    region          = var.region,
+  }))
 }
 
 

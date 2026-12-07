@@ -25,10 +25,33 @@ resource "aws_iam_role_policy_attachment" "instana-attach" {
 }
 
 
+# Same permissions as EC2-Baseline instance profile (created in aws-iam-linked module):
 # to be able to SSM to the instance in private subnet
-resource "aws_iam_role_policy_attachment" "instana-ssm-ec2" {
+resource "aws_iam_role_policy_attachment" "instana-ssm" {
   role       = aws_iam_role.instana.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# to read software.zip (and any other S3 object) in the account
+resource "aws_iam_role_policy_attachment" "instana-s3-read" {
+  role       = aws_iam_role.instana.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
+}
+
+# to ship metrics and logs to CloudWatch
+resource "aws_iam_role_policy_attachment" "instana-cloudwatch" {
+  role       = aws_iam_role.instana.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
+# to read any SSM parameter in the account (custom part of EC2-Baseline)
+data "aws_iam_policy" "ec2-baseline" {
+  name = "EC2-Baseline"
+}
+
+resource "aws_iam_role_policy_attachment" "instana-ec2-baseline" {
+  role       = aws_iam_role.instana.name
+  policy_arn = data.aws_iam_policy.ec2-baseline.arn
 }
 
 resource "aws_iam_instance_profile" "instana" {

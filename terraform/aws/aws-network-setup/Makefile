@@ -18,6 +18,9 @@ endif
 
 PARTITION := aws
 
+# local port on which bastion's HTTP proxy is exposed
+PROXY_PORT := 8888
+
 ENV := dev
 
 ifeq ($(strip $(PARTITION)),eusc)
@@ -41,30 +44,41 @@ run-one: prepare ## ## setup VPC in one region: make run [ENV=dev] [REGION=us-ea
 run: init ## setup VPC: make run [ENV=dev] [MODE=apply]
 	@cd $(DEPLOY_PATH) && terragrunt run --all validate && terragrunt run --all $(MODE_STR) $(TG_FLAGS)
 
-ssh: ## ssh to VPC bastion host
-	eval $(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output bastion_ssh)
+ssh: ## ssh to VPC bastion host, over SSM (bastion has no public IP)
+	cd $(DEPLOY_PATH)/$(REGION) && eval "$$(terragrunt output -raw bastion_ssh)"
+
+bastion-ssm-ssh: ## open SSM Session Manager shell on bastion, no SSH key needed
+	aws ssm start-session --region "$(REGION)" --target "$(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output -raw bastion_id)"
 
 nat-ssh: ## ssh to NAT instance
 	eval "$(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output nat_ssh)"
 
+nat-ssm-ssh: ## ssh to NAT instance over SSM
+	aws ssm start-session --region "$(REGION)" --target "$(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output -raw nat_id)"
+
 webserver-ssm-ssh: ## ssh to webserver instance over SSM
 	aws ssm start-session --target "$(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output webserver_id)"
 
-expose_bastion_proxy_locally: ## expose bastion's HTTP proxy locally
-	@[ "$(shell sudo ss -antl |grep -c 8888)" -ne 0 ] || eval "$(shell cd $(DEPLOY_PATH) && terragrunt output expose_bastion_proxy_locally)"
+expose_bastion_proxy_locally: ## expose bastion's HTTP proxy locally on localhost:$(PROXY_PORT), via SSM port forwarding running in the background
+	@if ss -antl | grep -q ':$(PROXY_PORT) '; then echo "localhost:$(PROXY_PORT) is already listening"; else \
+		cd $(DEPLOY_PATH)/$(REGION) && cmd="$$(terragrunt output -raw expose_bastion_proxy_locally)" && \
+		{ nohup $$cmd >/tmp/bastion-proxy.log 2>&1 & } && \
+		for i in $$(seq 1 30); do ss -antl | grep -q ':$(PROXY_PORT) ' && { echo "bastion proxy is exposed on localhost:$(PROXY_PORT)"; exit 0; }; sleep 1; done; \
+		echo "bastion proxy did not start, see /tmp/bastion-proxy.log" >&2; exit 1; \
+	fi
 
-shutdown_local_bastion_proxy: ## shutdown tunneled bastion's HTTP proxy
-	@[ "$(shell sudo ss -antl |grep -c 8888)" -eq 0 ] || sudo kill -9 $(shell sudo lsof -t -i:8888)
+shutdown_local_bastion_proxy: ## shutdown tunneled bastion's HTTP proxy (only the SSM session started by expose_bastion_proxy_locally)
+	@pkill -f '^aws ssm start-session .*localPortNumber=$(PROXY_PORT)' && echo "stopped bastion proxy" || echo "no bastion proxy session running"
 
 test: expose_bastion_proxy_locally ## test private  webeserver
-	eval "$(shell cd $(DEPLOY_PATH) && terragrunt output connect_via_bastion_proxy)"
+	eval "$(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output -raw connect_via_bastion_proxy)"
 
 
 show-state: ## show state
 	cd $(DEPLOY_PATH)/$(REGION) && terragrunt state list && terragrunt show
 
 show-bastion-user-data: ## show bastion user data value
-	aws ec2 describe-instance-attribute --instance-id $(shell cd $(DEPLOY_PATH) && terragrunt output bastion_id) --attribute userData --output text --query "UserData.Value" | base64 -d
+	aws ec2 describe-instance-attribute --region "$(REGION)" --instance-id $(shell cd $(DEPLOY_PATH)/$(REGION) && terragrunt output -raw bastion_id) --attribute userData --output text --query "UserData.Value" | base64 -d
 
 
 clean: ## clean cached plugins and data
