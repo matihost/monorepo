@@ -9,7 +9,7 @@ terraform {
       # Terraform: https://registry.terraform.io/providers/instana/instana/latest/docs)
       # Since 6.0 it uses the Plugin Framework: nested settings are attributes (permission_set = {...}), not blocks
       source  = "instana/instana"
-      version = "~> 7"
+      version = "~> 8"
     }
   }
   required_version = ">= 1.6"
