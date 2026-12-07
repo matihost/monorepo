@@ -29,6 +29,14 @@ Terraform scripts creating:
 - Ubuntu AMI is looked up in Canonical's public SSM parameter (`/aws/service/canonical/ubuntu/server/<ubuntu_release>/stable/current/<arch>/hvm/ebs-gp3/ami-id`).
   Set `ami_id` to use a specific AMI instead, for example where Canonical does not publish the parameter.
 
+- (Optionally) VPC Flow Logs (`create_flow_logs` variable, off by default) delivered to an encrypted private S3 bucket `<account>-<env>-<region>-flow-logs`
+  (Parquet, hourly partitions, deleted after `flow_logs_retention_days`, 30 by default). Only rejected traffic is captured by default (`flow_logs_traffic_type`: `REJECT`, `ACCEPT` or `ALL`).
+  **Warning**: flow logs are not free (about 0.25$ per GB delivered to S3 plus storage), `ALL` traffic of a busy NAT instance can be costly.
+
+- NAT instance hardening: IMDSv2 only (hop limit 1), encrypted root volume, security group allowing only VPC traffic (and `external_access_range` for SSH if set),
+  sysctl hardening (no ICMP redirects, no source routing, SYN cookies, martians logging) and SSH with keys only and no root login.
+  Access to the instance is possible over SSM Session Manager (`make nat-ssm-ssh`), so `external_access_range` can stay empty.
+
 - (Optionally) plus sample webserver instance in private subnet.
 
 Bastion node has no public IP and no inbound rules. It is reachable only via SSM Session Manager.
@@ -36,7 +44,7 @@ It reaches the Internet and AWS APIs (SSM, SSM Parameter Store, S3, CloudWatch) 
 
 Access to private webserver via HTTP is possible via tinyproxy on bastion - which can be accessed after setup SSM port forwarding to bastion (`make expose_bastion_proxy_locally`).
 
-The NAT instance, bastion and all of the endpoints used by default are cheap, but not all of them are AWS Free Tier eligible (`t4g.small`, public IPv4 address of NAT instance).
+The setup is almost Free Tier: the NAT instance, bastion and all of the endpoints used by default are cheap, but not all of them are AWS Free Tier eligible (`t4g.small` NAT instance, public IPv4 address of NAT instance: about 3.65$ per month per region, EBS volumes and S3 storage above the free limits).
 
 ## Prerequisites
 

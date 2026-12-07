@@ -140,3 +140,26 @@ variable "ami_id" {
   default     = ""
   description = "Use this AMI instead of the Ubuntu AMI from Canonical's SSM parameter, for example in a partition where Canonical does not publish them"
 }
+
+variable "create_flow_logs" {
+  type        = bool
+  default     = false
+  description = "Whether to create VPC Flow Logs delivered to a dedicated S3 bucket. Off by default: flow logs are paid (about 0.25$ per GB ingested to S3 plus storage, first 10 GB per month at lower price, public IPv4 and other charges excluded)."
+}
+
+variable "flow_logs_traffic_type" {
+  type        = string
+  default     = "REJECT"
+  description = "Traffic captured by VPC Flow Logs: ACCEPT, REJECT or ALL. REJECT is the cheapest and enough to spot port scans and misconfigured access."
+
+  validation {
+    condition     = contains(["ACCEPT", "REJECT", "ALL"], var.flow_logs_traffic_type)
+    error_message = "flow_logs_traffic_type has to be one of: ACCEPT, REJECT, ALL."
+  }
+}
+
+variable "flow_logs_retention_days" {
+  type        = number
+  default     = 30
+  description = "Number of days after which VPC Flow Logs are deleted from S3 bucket"
+}

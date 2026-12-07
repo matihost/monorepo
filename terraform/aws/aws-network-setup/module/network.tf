@@ -151,6 +151,18 @@ resource "aws_instance" "nat" {
 
   iam_instance_profile = data.aws_iam_instance_profile.ec2-baseline.name
 
+  # Hardening: IMDSv2 only, so SSRF or any forwarded request cannot read instance credentials with a simple GET.
+  # Hop limit 1: only processes on the NAT instance itself can reach IMDS.
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  root_block_device {
+    encrypted = true
+  }
+
   user_data = templatefile("${path.module}/nat.init.tpl.sh", {
     private_cidr    = aws_vpc.main.cidr_block,
     software_bucket = aws_s3_bucket.software.id,

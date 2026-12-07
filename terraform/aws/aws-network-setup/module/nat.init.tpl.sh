@@ -5,6 +5,33 @@ apt -y install bash-completion vim bind9-dnsutils less plocate iputils-ping ncat
 sysctl -w net.ipv4.ip_forward=1
 echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/30-nat-forward.conf
 
+# Hardening: NAT instance forwards traffic, so it must not accept or send ICMP redirects nor source routed packets,
+# and it should resist SYN floods and spoofed sources (log martians)
+cat >/etc/sysctl.d/31-nat-hardening.conf <<'SYSCTL'
+net.ipv4.conf.all.send_redirects=0
+net.ipv4.conf.default.send_redirects=0
+net.ipv4.conf.all.accept_redirects=0
+net.ipv4.conf.default.accept_redirects=0
+net.ipv6.conf.all.accept_redirects=0
+net.ipv6.conf.default.accept_redirects=0
+net.ipv4.conf.all.accept_source_route=0
+net.ipv4.conf.default.accept_source_route=0
+net.ipv4.icmp_echo_ignore_broadcasts=1
+net.ipv4.tcp_syncookies=1
+net.ipv4.conf.all.log_martians=1
+SYSCTL
+sysctl --system >/dev/null
+
+# Hardening: SSH with keys only, no root login (SSM Session Manager is the main way to access the instance)
+cat >/etc/ssh/sshd_config.d/10-hardening.conf <<'SSHD'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+X11Forwarding no
+MaxAuthTries 3
+SSHD
+systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+
 # shellcheck disable=SC2034
 TOKEN="$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")"
 # shellcheck disable=SC2034
