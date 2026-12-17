@@ -1,8 +1,8 @@
-FROM gcr.io/cloud-builders/go:1.15 as builder
+FROM golang:1.27 AS builder
 COPY . /tmp/build
 WORKDIR /tmp/build
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=mod -o . ./cmd/grpc-server
-RUN wget -O /tmp/build/grpc-health-probe https://github.com/grpc-ecosystem/grpc-health-probe/releases/download/v0.3.6/grpc_health_probe-linux-amd64 && \
+RUN wget -O /tmp/build/grpc-health-probe https://github.com/grpc-ecosystem/grpc-health-probe/releases/download/v0.4.65/grpc_health_probe-linux-amd64 && \
     chmod +x /tmp/build/grpc-health-probe
 
 FROM gcr.io/distroless/static:debug-nonroot
