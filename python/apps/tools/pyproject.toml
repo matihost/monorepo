@@ -22,7 +22,7 @@ setup-opendns = 'tools.cli.setup_opendns:main'
 ruff = "^0.17.8"
 mypy = "^2.5.0"
 pytest = "^9.1.1"
-debugpy = "^1.8.22"
+debugpy = "^1.8.23"
 
 [build-system]
 requires = ["poetry-core"]

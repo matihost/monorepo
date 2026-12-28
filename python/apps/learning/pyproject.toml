@@ -17,7 +17,7 @@ packages = [{ include = "learning" }]
 ruff = "^0.17.8"
 mypy = "^2.5.0"
 pytest = "^9.1.1"
-debugpy = "^1.8.22"
+debugpy = "^1.8.23"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
